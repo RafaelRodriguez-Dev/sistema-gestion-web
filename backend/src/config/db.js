@@ -1,8 +1,11 @@
 
 //Importación de librerias
-import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 dotenv.config();
+import mysql from 'mysql2/promise';
+
+
+console.log("DEBUG - Usuario de BD:", process.env.DB_USER);
 
 //Conexión base de datos
 export const pool = mysql.createPool ({

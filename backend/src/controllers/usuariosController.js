@@ -31,6 +31,8 @@ export const registrar = async (req, res) => {
 
 // LOGIN
 export const login = async (req, res) => {
+    console.log("BODY RECIBIDO:", req.body);
+
     try {
         // Permitimos login por email o nombre_usuario
         const { identificador, password } = req.body; 
@@ -42,12 +44,16 @@ export const login = async (req, res) => {
         }
         
         const usuario = rows[0]; // Tomamos el primer objeto del array devuelto
+        console.log("Usuario encontrado:", usuario ? "SÍ" : "NO");
 
         if (!usuario) {
+            //console.log("Password enviado:", password);
+            //console.log("Hash en BD:", usuario.password);
             return res.status(401).json({ mensaje: "Usuario o contraseña incorrectos." }); // 401 Unauthorized
         }
 
-        const coincide = await bcrypt.compare(password, usuario.password);
+        const coincide = await bcrypt.compare(password, usuario.password.trim());
+        console.log("¿Coinciden?:", coincide);
         if (!coincide) {
             return res.status(401).json({ mensaje: "Usuario o contraseña incorrectos." }); // 401 Unauthorized
         }
@@ -65,6 +71,9 @@ export const login = async (req, res) => {
             user: {
                 id: usuario.id_usuarios,
                 nombre: usuario.nombre_completo,
+                nombre_usuario: usuario.nombre_usuario,
+                email: usuario.email,
+                foto: `https://ui-avatars.com/api/?name=Julieth+Giraldo`,
                 rol: usuario.rol
             }
         });

@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import express from "express";
 import { pool } from "./config/db.js";
+import cors from "cors";
 import categoriasRoutes from "./routes/categoriaRoutes.js";
 import usuariosRoutes from "./routes/usuariosRoutes.js";
 import productosRoutes from "./routes/productosRoutes.js";
@@ -11,11 +12,17 @@ import pedidosRoutes from "./routes/pedidosRoutes.js";
 import telasRoutes from "./routes/telasRoutes.js";
 import proveedoresRoutes from "./routes/proveedoresRoutes.js"
 import inventarioRoutes from "./routes/inventarioRoutes.js";
+import inventarioTelaRoutes from "./routes/inventarioTelaRoutes.js";
 import ventasRoutes from "./routes/ventasRoutes.js";
 import reportesRoutes from "./routes/reportesRoutes.js";
 
+
+
 const app = express();
+app.use(cors());
 app.use(express.json());
+
+
 
 // Prueba de conexion
 app.get("/test-db", async (req, res) => {
@@ -37,6 +44,7 @@ app.use('/pedidos', pedidosRoutes);
 app.use('/telas', telasRoutes);
 app.use('/proveedores', proveedoresRoutes);
 app.use('/inventario', inventarioRoutes);
+app.use('/inv-telas', inventarioTelaRoutes);
 app.use('/ventas', ventasRoutes);
 app.use('/reportes', reportesRoutes);
 

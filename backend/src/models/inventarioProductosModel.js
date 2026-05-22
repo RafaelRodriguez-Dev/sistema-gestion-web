@@ -7,11 +7,22 @@ import { pool } from '../config/db.js';
 // Ver todo el stock de productos con detalles completos
 export const obtenerVariante = async () => {
     const [rows] = await pool.execute(`
-        SELECT ip.*, cp.nombre as nombre_producto, cp.tipo, cp.consumo_tela, cp.costo_mano_obra, t.nombre as nombre_tela, t.color as color_tela
+        SELECT 
+            ip.id_variante, 
+            ip.id_modelo,
+            cp.nombre AS nombre_producto, 
+            c.nombre AS nombre_categoria,
+            ct.nombre AS tipo_tela,
+            ip.color, 
+            ip.stock_actual, 
+            ip.precio_venta,
+            (ip.stock_actual * ip.precio_venta) AS valor_total
         FROM inventario_productos ip
         JOIN catalogo_productos cp ON ip.id_modelo = cp.id_modelo
-        LEFT JOIN telas t ON ip.id_tela = t.id_tela
-        WHERE ip.activo = TRUE ORDER BY cp.nombre ASC, ip.color ASC
+        LEFT JOIN catalogo_telas ct ON ip.id_tela = ct.id_tela_referencia
+        LEFT JOIN categorias_productos c ON cp.id_categoria = c.id_categoria
+        WHERE ip.activo = TRUE 
+        ORDER BY cp.nombre ASC, ip.color ASC
     `);
     return rows;
 };
@@ -19,14 +30,47 @@ export const obtenerVariante = async () => {
 // Obtener una variante por ID (Usado internamente por el inventarioController)
 export const obtenerVariantePorId = async (id_variante, conn = pool) => {
     const [rows] = await conn.query(`
-        SELECT ip.*, cp.fabricable, cp.nombre AS nombre_producto, cp.consumo_tela AS cantidad_tela_usada, cp.costo_mano_obra
-        FROM inventario_productos ip
-        JOIN catalogo_productos cp ON ip.id_modelo = cp.id_modelo
-        WHERE ip.id_variante = ? AND ip.activo = TRUE
+        SELECT 
+            ip.*, 
+            cp.fabricable, 
+            cp.nombre AS nombre_producto, 
+            cp.consumo_tela AS cantidad_tela_usada, 
+            cp.costo_mano_obra
+        FROM 
+            inventario_productos ip
+            JOIN catalogo_productos cp ON ip.id_modelo = cp.id_modelo
+        WHERE 
+            ip.id_variante = ? AND ip.activo = TRUE
     `, [id_variante]);
     // Devolvemos el primer objeto si existe, si no, null.
     return rows.length > 0 ? rows [0] : null; 
 };
+
+// Obtener TODAS las variantes que pertenecen a un Producto específico
+export const obtenerVariantesPorProducto = async (id_modelo) => {
+    try {
+        const [rows] = await pool.query(`
+            SELECT 
+                ip.id_variante,
+                ip.id_modelo,
+                ip.color, 
+                ip.stock_actual,      -- Mapeado para el frontend
+                ip.precio_venta,
+                ct.nombre AS tela     -- Traemos el nombre de la tela para tus tarjetas
+            FROM inventario_productos ip
+            JOIN catalogo_productos cp ON ip.id_modelo = cp.id_modelo
+            LEFT JOIN catalogo_telas ct ON ip.id_tela = ct.id_tela_referencia
+            WHERE ip.id_modelo = ? AND ip.activo = TRUE
+            ORDER BY ip.color ASC
+        `, [id_modelo]);
+        
+        return rows; // Retorna el ARRAY completo de variantes de ese producto
+    } catch (error) {
+        console.error("Error en SQL obtenerVariantesPorProducto:", error.message);
+        throw error;
+    }
+};
+
 
 // Crear nueva variante de producto (combina modelo, tela y color)
 export const crearVariante = async (datos, conn = pool) => {    
@@ -44,23 +88,42 @@ export const crearVariante = async (datos, conn = pool) => {
     return result.insertId;
 };
 
-//Actualizar o modificar variante de producto 
+// Actualizar o modificar variante de producto 
 export const actualizarVariante = async (id_variante, campos, conn = pool) => {
-    const columnas = Object.keys(campos);
-    const valores = Object.values(campos);
+    
+    // 1. DEFINIMOS SOLO LAS COLUMNAS UTILES PARA MODIFICAR EL VALOR DE LA TABLA
+    const columnasPermitidas = ['stock_actual', 'precio_venta', 'activo']; 
+
+    // 2. FILTRAMOS EL OBJETO 'campos'
+    const datosLimpios = {};
+    columnasPermitidas.forEach(col => {
+        // Mapeo especial si el frontend envía 'valor_unidad' pero en BD es 'precio_venta'
+        if (col === 'precio_venta' && campos.valor_unidad !== undefined) {
+            datosLimpios.precio_venta = campos.valor_unidad;
+        } else if (campos[col] !== undefined) {
+            datosLimpios[col] = campos[col];
+        }
+    });
+
+    const columnas = Object.keys(datosLimpios);
+    const valores = Object.values(datosLimpios);
+
+    if (columnas.length === 0) return 0; // Nada que actualizar
 
     const setClause = columnas.map(col => `${col} = ?`).join(', ');
     
-    // Aseguramos que 'activo' se maneje como 0 o 1 si se pasa en los campos
-    if (Object.prototype.hasOwnProperty.call(campos, 'activo')) {
+    // Manejo de booleano para 'activo'
+    if (Object.prototype.hasOwnProperty.call(datosLimpios, 'activo')) {
         const activoIndex = columnas.indexOf('activo');
-        valores[activoIndex] = campos.activo ? 1 : 0;
+        valores[activoIndex] = datosLimpios.activo ? 1 : 0;
     }
 
+    // 3. SE EJECUTA LA CONSULTA
     const [result] = await conn.query(
         `UPDATE inventario_productos SET ${setClause} WHERE id_variante = ?`,
         [...valores, id_variante]
     );
+
     return result.affectedRows;
 };
 

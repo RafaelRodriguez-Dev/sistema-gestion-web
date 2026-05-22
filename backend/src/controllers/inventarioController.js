@@ -6,7 +6,7 @@ import { aumentarStock as aumentarStockProd, restarStock as restarStockProd, obt
 import { crearRegistro } from '../models/movimientosModel.js';
 import { crearVariante as crearVarianteModel, actualizarVariante as actualizarVarianteModel,
          eliminarVariante as eliminarVarianteModel, obtenerVariante as listarVariantes,
-         obtenerVariantePorId as verVariantePorId } from '../models/inventarioProductosModel.js';
+         obtenerVariantePorId as verVariantePorId, obtenerVariantesPorProducto } from '../models/inventarioProductosModel.js';
 
 // --- CRUD DE VARIANTES DE PRODUCTOS ---
 
@@ -54,6 +54,21 @@ export const verVariante = async (req, res) => {
         res.status(400).json({ error: error.message });
     }
 };
+
+// Ver únicamente las variantes que pertenecen a un producto específico 
+export const listarVariantesPorProducto = async (req, res) => {
+    try {
+        const { id } = req.params; // Captura el ID del producto enviado por el frontend
+
+        const variantes = await obtenerVariantesPorProducto(id);
+
+        res.status(200).json(variantes);
+    } catch (error) {
+        console.error("Error en listarVariantesPorProducto:", error);
+        res.status(500).json({ error: "Error interno del servidor", detalle: error.message });
+    }
+};
+
 
 // Actualizar o modificar una variante existente
 export const modificarVariante = async (req, res) => {

@@ -13,6 +13,7 @@ export const verTelas = async (req, res) => {
         const Telas = await obtenerTelas();
         res.json(Telas);
     } catch (error) {
+        console.error("ERROR EN verTelas:", error.message);
         res.status(500).json({ mensaje : 'Error al obtener las telas', error});
     }
 };
@@ -61,7 +62,11 @@ export const agregarTela = async (req, res) => {
 //Actualizar tela
 export const modificarTela = async (req, res) => {
     try {
+         // 1. CAPTURA EL ID DE LA URL
+        const { id } = req.params; 
         const campos = req.body;
+
+        // 2. PASA ESE ID A LA FUNCIÓN DEL MODELO
         const actualizado = await actualizarTela(id, campos);
         if (actualizado) {
             res.json({ mensaje: 'Información de tela actualizada'});
@@ -69,6 +74,8 @@ export const modificarTela = async (req, res) => {
             res.status(404).json({ mensaje: 'Tela no encontrada'});
         }
     } catch (error) {
+        // Imprime el error en la terminal para que puedas verlo
+        console.error("Error en modificarTela:", error);
         res.status(500).json({ mensaje: 'Error al actualizar la información de la tela', error});
     }
 };
